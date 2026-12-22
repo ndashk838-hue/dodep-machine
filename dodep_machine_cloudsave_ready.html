@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DoDep Machine — prototype</title>
+<style>
+:root{--bg:#090909;--panel:#151515;--panel2:#1d1b1a;--line:#39312d;--red:#a52d25;--red2:#e14a3c;--cream:#e6d9c4;--muted:#9a8d7e;--gold:#c39a55;--green:#879b70}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 20%,#29201d 0,#100e0d 42%,#070707 100%);color:var(--cream);font:15px/1.45 Georgia,serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background-image:repeating-linear-gradient(0deg,transparent 0 3px,#000 4px 5px)}
+.wrap{max-width:980px;margin:auto;padding:20px 16px 40px;position:relative}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #55443a;padding:8px 0 16px;margin-bottom:18px}
+.brand{font:900 23px/1.1 Arial,sans-serif;letter-spacing:4px;color:#e5d6c1;text-shadow:2px 2px #5a1713}.brand small{display:block;font:10px Arial;letter-spacing:3px;color:#a98d78;margin-top:5px}
+.tag{font:10px Arial;letter-spacing:2px;color:#c5a77f;border:1px solid #5b4534;padding:7px 9px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+.stat,.panel{background:linear-gradient(145deg,#211d1a,#111);border:1px solid var(--line);box-shadow:0 7px 22px #0008}
+.stat{padding:10px 12px}.stat label{display:block;font:10px Arial;letter-spacing:1.6px;color:var(--muted);text-transform:uppercase}.stat strong{font: bold 22px Arial;color:#eee0ca}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,.8fr);gap:14px}
+.machine{padding:15px;background:linear-gradient(150deg,#302722,#171312 55%,#0d0c0c);border:2px solid #514138;box-shadow:inset 0 0 0 4px #0a0909,0 12px 30px #000b;position:relative}
+.machine:before{content:"";position:absolute;top:0;left:15%;right:15%;height:2px;background:#a23a2c;box-shadow:0 0 18px 4px #9d261d66}
+.machine-title{text-align:center;font: bold 12px Arial;letter-spacing:4px;color:#bd9d78;margin:4px 0 13px}
+.marquee{height:8px;background:repeating-linear-gradient(90deg,#7d261e 0 10px,#291412 10px 20px);margin:0 10px 12px;box-shadow:0 0 14px #9c2c22}
+.reels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;background:#080808;border:3px solid #5c493b;box-shadow:inset 0 0 20px #000}
+.reel{height:92px;display:grid;place-items:center;background:linear-gradient(#f4e8d4,#c4b197);border:3px solid #6d5946;color:#241a16;font:46px Arial;text-shadow:0 2px #fff8;box-shadow:inset 0 0 15px #4c3525;position:relative;overflow:hidden;transition:filter .18s,transform .18s}
+.reel.spinning{animation:reelRoll .11s linear infinite;filter:blur(1.7px) saturate(1.25);opacity:.88}
+.reel.stopping{animation:reelStop .34s cubic-bezier(.15,.8,.2,1)}
+@keyframes reelRoll{0%{transform:translateY(-5px);filter:blur(3px) hue-rotate(0deg)}50%{transform:translateY(4px);filter:blur(1.2px) hue-rotate(16deg)}100%{transform:translateY(-5px);filter:blur(3px) hue-rotate(0deg)}}
+@keyframes reelStop{0%{transform:translateY(-15px) scaleY(.88)}55%{transform:translateY(5px) scaleY(1.06)}78%{transform:translateY(-2px) scaleY(.98)}100%{transform:translateY(0) scaleY(1)}}
+.reel.win{animation:winPulse .55s ease 2;box-shadow:inset 0 0 18px #fff7,0 0 18px #e4bd5d}
+@keyframes winPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.55) saturate(1.4);transform:scale(1.035)}}
+.machine.jackpot{box-shadow:inset 0 0 0 4px #0a0909,0 0 24px #d5a44888,0 12px 30px #000b}
+.symbol-0{color:#273b73;text-shadow:0 2px #fff,0 0 12px #6888ff}
+.symbol-1{color:#b52f38;text-shadow:0 2px #fff,0 0 12px #ff7373}
+.symbol-2{color:#28744a;text-shadow:0 2px #fff,0 0 12px #69e3a0}
+.symbol-3{color:#a52a62;text-shadow:0 2px #fff,0 0 12px #ff7db5}
+.symbol-4{color:#c28a18;text-shadow:0 2px #fff,0 0 14px #ffd45e}
+.symbol-5{color:#7b4ab2;text-shadow:0 2px #fff,0 0 14px #c99aff}
+.payline{text-align:center;font:10px Arial;letter-spacing:2px;color:#9e8975;margin:8px 0 13px}
+.actions{display:flex;gap:9px;justify-content:center;flex-wrap:wrap}
+button{border:1px solid #805044;background:linear-gradient(#8f3027,#501b18);color:#f2e5d4;padding:12px 18px;font:bold 12px Arial;letter-spacing:1.3px;cursor:pointer;box-shadow:0 4px 0 #210c0b;transition:.12s}
+button:hover{filter:brightness(1.2)}button:active{transform:translateY(3px);box-shadow:0 1px 0 #210c0b}.message.flash{animation:msgFlash .4s ease}@keyframes msgFlash{0%{color:#fff; text-shadow:0 0 12px #e4a34d}100%{color:#cbb79c;text-shadow:none}}button:disabled{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
+button.secondary{background:linear-gradient(#494039,#24201d);border-color:#655449}
+.message{display:none}
+.side{display:flex;flex-direction:column;gap:12px}.panel{padding:13px}.panel h2{margin:0 0 11px;font: bold 11px Arial;letter-spacing:2px;color:#c6a47b;text-transform:uppercase}
+.quota-line{display:flex;justify-content:space-between;font:12px Arial;color:#c9b9a6;margin-bottom:8px}.bar{height:9px;background:#080808;border:1px solid #4a3a30;padding:1px}.fill{height:100%;width:0;background:linear-gradient(90deg,#67211b,#d34a37);transition:width .25s}
+.shop-item{border-top:1px solid #3c3029;padding:10px 0;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}.shop-item:first-of-type{border-top:0}.shop-item b{display:block;font-size:13px;color:#e4d4bd}.shop-item small{display:block;color:#9d8c7a;font:11px Arial;margin-top:3px}.shop-item button{padding:8px 9px;font-size:10px;white-space:nowrap}
+.manual{display:flex;align-items:center;justify-content:space-between;gap:10px}.manual p{font:11px Arial;color:#a99885;margin:0}.manual strong{font:18px Arial;color:#e2c99e}
+.log{font:11px/1.6 Arial;color:#a99886;max-height:90px;overflow:auto}.log div{border-top:1px solid #2e2823;padding:4px 0}.foot{text-align:center;color:#65584d;font:10px Arial;letter-spacing:1px;margin-top:20px}
+.overlay{display:none;position:fixed;inset:0;background:#000c;z-index:5;align-items:center;justify-content:center;padding:20px}.modal{max-width:360px;width:100%;padding:24px;text-align:center;background:#171311;border:1px solid #7d3b30;box-shadow:0 0 50px #000}.modal h2{font: bold 22px Arial;letter-spacing:3px;color:#d64b3b}.modal p{color:#c6b39a}
+@media(max-width:650px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.reel{height:78px;font-size:39px}.wrap{padding:13px 10px 30px}.brand{font-size:19px}}
+
+/* True vertical reel-strip movement */
+.reels{overflow:hidden;position:relative}
+.reel{position:relative;overflow:hidden;padding:0}
+.reel-track{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;align-items:stretch;will-change:transform}
+.reel-cell{height:92px;min-height:92px;display:grid;place-items:center;font:46px Arial;background:linear-gradient(#f4e8d4,#c4b197);border-bottom:1px solid #8a735b;text-shadow:0 2px #fff8}
+@media(max-width:650px){.reel-cell{height:78px;min-height:78px}}
+.reel.spinning{filter:none;opacity:1}
+.reel.stopping{animation:reelStop .3s cubic-bezier(.15,.8,.2,1)}
+/* Full-screen win celebration */
+.win-overlay{display:none;position:fixed;inset:0;z-index:20;overflow:hidden;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at center,#3d1c17ee 0,#100a0bf5 48%,#030303f7 100%);backdrop-filter:blur(5px)}
+.win-overlay.show{display:flex;animation:overlayIn .35s ease-out}
+@keyframes overlayIn{from{opacity:0}to{opacity:1}}
+.win-rays{position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg,transparent 0deg 9deg,#ffcf6a16 10deg 11deg,transparent 12deg 20deg);animation:raysSpin 18s linear infinite}
+@keyframes raysSpin{to{transform:rotate(360deg)}}
+.win-card{position:relative;text-align:center;width:min(560px,100%);padding:36px 20px 30px;border:1px solid #e6b75e;background:linear-gradient(145deg,#241613ee,#090909f5);box-shadow:0 0 35px #ff9f3c55,inset 0 0 35px #d45a2722;animation:winPop .55s cubic-bezier(.16,1.3,.3,1)}
+@keyframes winPop{0%{transform:scale(.55) rotate(-5deg);opacity:0}70%{transform:scale(1.05) rotate(1deg)}100%{transform:scale(1) rotate(0);opacity:1}}
+.win-kicker{font:11px Arial;letter-spacing:5px;color:#e5c28a;margin-bottom:13px}
+.win-title{font:900 clamp(42px,11vw,76px)/.95 Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#ffe7a7;text-shadow:0 2px #a64c24,0 5px #5b2117,0 0 14px #ffbd52,0 0 38px #ff6a27;animation:titleGlow .8s ease-in-out infinite alternate}
+@keyframes titleGlow{from{filter:brightness(.9);transform:scale(1)}to{filter:brightness(1.35);transform:scale(1.025)}}
+.win-amount{font:bold 27px Arial;color:#8ff0a6;text-shadow:0 0 14px #49e875;margin:18px 0 23px}
+.win-sub{font:12px Arial;letter-spacing:2px;color:#c7a98c;margin-bottom:22px}
+.win-close{min-width:190px;background:linear-gradient(#c18b3b,#78451e);border-color:#f0c46e;color:#fff4d8;box-shadow:0 4px 0 #39200d,0 0 20px #e6a74766}
+.spark{position:absolute;width:7px;height:7px;border-radius:50%;background:#ffe29b;box-shadow:0 0 12px 3px #ff9b38;animation:sparkFly 1.8s ease-out forwards}
+@keyframes sparkFly{0%{transform:translate(0,0) scale(.3);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(0);opacity:0}}
+
+
+/* Symbol-specific landing flair */
+.reel-cell.symbol-0{animation:landBlue .42s ease-out}
+.reel-cell.symbol-1{animation:landRed .42s ease-out}
+.reel-cell.symbol-2{animation:landGreen .42s ease-out}
+.reel-cell.symbol-3{animation:landPink .42s ease-out}
+.reel-cell.symbol-4{animation:landGold .52s cubic-bezier(.15,1.5,.3,1)}
+.reel-cell.symbol-5{animation:landViolet .52s cubic-bezier(.15,1.5,.3,1)}
+@keyframes landBlue{0%{filter:brightness(2);transform:scaleY(1.25)}100%{filter:brightness(1);transform:scaleY(1)}}
+@keyframes landRed{0%{filter:brightness(2.2);transform:translateY(-8px)}100%{filter:brightness(1);transform:translateY(0)}}
+@keyframes landGreen{0%{filter:brightness(2);transform:scale(.8)}100%{filter:brightness(1);transform:scale(1)}}
+@keyframes landPink{0%{filter:brightness(2);transform:rotate(-8deg) scale(1.15)}100%{filter:brightness(1);transform:rotate(0) scale(1)}}
+@keyframes landGold{0%{filter:brightness(3);transform:scale(1.5)}100%{filter:brightness(1);transform:scale(1)}}
+@keyframes landViolet{0%{filter:brightness(3);transform:rotate(12deg) scale(.5)}100%{filter:brightness(1);transform:rotate(0) scale(1)}}
+.win-overlay.jackpot-mode{background:radial-gradient(ellipse at center,#715019f5 0,#28130bf5 48%,#030303f7 100%)}
+.win-overlay.jackpot-mode .win-card{border:2px solid #ffe18a;box-shadow:0 0 65px #ffcf38aa,inset 0 0 45px #ffc44b44}
+.win-overlay.jackpot-mode .win-title{color:#fff4b7;text-shadow:0 2px #bd6b16,0 5px #66320a,0 0 20px #fff18a,0 0 55px #ff9f00;animation:jackpotPulse .45s ease-in-out infinite alternate}
+@keyframes jackpotPulse{from{transform:scale(1);filter:brightness(1)}to{transform:scale(1.08);filter:brightness(1.6)}}
+.win-overlay.triple-mode .win-card{box-shadow:0 0 45px #b68bff88,inset 0 0 35px #9b64d833}
+.win-title{white-space:nowrap}
+
+.paytable-overlay{display:none;position:fixed;inset:0;z-index:18;background:#000d;align-items:center;justify-content:center;padding:18px}
+.paytable-overlay.show{display:flex;animation:overlayIn .2s ease-out}
+.paytable-card{width:min(440px,100%);max-height:85vh;overflow:auto;background:linear-gradient(145deg,#211b18,#0d0c0b);border:1px solid #9a7046;box-shadow:0 18px 60px #000;padding:20px}
+.paytable-card h2{margin:0 0 5px;color:#e5c28a;font: bold 16px Arial;letter-spacing:2px}
+.paytable-note{font:11px Arial;color:#9e8d7b;margin:0 0 14px}
+.paytable-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 2px;border-top:1px solid #3b3028;font:13px Arial;color:#e4d4bd}
+.paytable-row strong{color:#8fe0a1;white-space:nowrap}
+.paytable-symbols{font-size:21px;letter-spacing:2px;min-width:132px}
+.paytable-actions{display:flex;justify-content:flex-end;margin-top:16px}
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">DoDep Machine<small>THE QUOTA NEVER SLEEPS</small></div><div class="tag">BUILD 0.1 · PROTOTYPE</div></header>
+<section class="stats">
+ <div class="stat"><label>Баланс</label><strong id="cash">$30.00</strong></div>
+ <div class="stat"><label>Квота</label><strong id="quotaTop">$45.00</strong></div>
+ <div class="stat"><label>Этап</label><strong id="stage">01</strong></div>
+ <div class="stat"><label>Удача</label><strong id="luck">0</strong></div>
+</section>
+<div class="layout">
+ <main class="machine">
+  <div class="machine-title">◆ THE HOUSE MACHINE ◆</div><div class="marquee"></div>
+  <div class="reels"><div class="reel" id="r0">♠</div><div class="reel" id="r1">♦</div><div class="reel" id="r2">♣</div></div>
+  <div class="payline">ОДНА ЛИНИЯ · ТРИ БАРАБАНА · НИКАКИХ ГАРАНТИЙ</div>
+  <div class="actions"><button id="spin">КРУТИТЬ · $3.00</button><button class="secondary" id="pay">ЗАКРЫТЬ КВОТУ</button><button class="secondary" id="paytableOpen">ВЫПЛАТЫ</button></div>
+  <div class="message" id="message">Автомат ждёт. Квота — нет.</div>
+  <div class="panel manual"><div><strong>Подработка</strong><p>Нажми, чтобы заработать $0.10. Медленно, зато надёжно.</p></div><button class="secondary" id="work">+ $0.10</button></div>
+ </main>
+ <aside class="side">
+  <section class="panel"><h2>Текущая квота</h2><div class="quota-line"><span>Нужно выплатить</span><b id="quotaText">$45.00</b></div><div class="bar"><div class="fill" id="fill"></div></div><div class="quota-line" style="margin-top:8px"><span>Прогресс</span><b id="progress">$30.00 / $45.00</b></div></section>
+  <section class="panel"><h2>Предметы и улучшения</h2>
+   <div class="shop-item"><div><b>Потёртый талисман</b><small>Удача +1. Немного повышает шанс особых символов.</small></div><button data-up="charm">КУПИТЬ<br>$12</button></div>
+   <div class="shop-item"><div><b>Смазанный механизм</b><small>Выплаты +3% за уровень.</small></div><button data-up="gear">КУПИТЬ<br>$18</button></div>
+   <div class="shop-item"><div><b>Старая монета</b><small>Подработка приносит на $0.02 больше.</small></div><button data-up="coin">КУПИТЬ<br>$15</button></div>
+  </section>
+  <section class="panel"><h2>Журнал автомата</h2><div class="log" id="log"><div>07:00 — Система запущена.</div><div>Долг зарегистрирован. Удачи.</div></div></section>
+ </aside>
+</div>
+<div class="foot">FICTIONAL CURRENCY · NO REAL-MONEY GAMBLING · A SMALL GAME ABOUT A VERY BIG DEBT</div>
+</div>
+
+<div class="win-overlay" id="winOverlay" role="dialog" aria-modal="true">
+ <div class="win-rays"></div>
+ <div class="win-card">
+  <div class="win-kicker">DODEP MACHINE · PAYOUT CONFIRMED</div>
+  <div class="win-title" id="winTitle">BIG WIN!</div>
+  <div class="win-amount" id="winAmount">+$15.00</div>
+  <div class="win-sub" id="winSub">THE MACHINE HAS SPOKEN</div>
+  <button class="win-close" id="winClose">CONTINUE</button>
+ </div>
+</div>
+
+
+<div class="paytable-overlay" id="paytableOverlay" role="dialog" aria-modal="true" aria-labelledby="paytableTitle">
+ <div class="paytable-card">
+  <h2 id="paytableTitle">ТАБЛИЦА ВЫПЛАТ</h2>
+  <p class="paytable-note">Порядок символов не важен. Совпадения могут стоять на любых барабанах. Улучшение механизма увеличивает выплаты на 3% за уровень.</p>
+  <div class="paytable-row"><span class="paytable-symbols">7️⃣ 7️⃣ 7️⃣</span><strong>$45.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">⭐ ⭐ ⭐</span><strong>$30.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">🍒 🍒 🍒</span><strong>$18.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">🍋 🍋 🍋</span><strong>$18.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">🔔 🔔 🔔</span><strong>$18.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">💎 💎 💎</span><strong>$18.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">любые 2 одинаковых</span><strong>$6.00</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">любая пара + 7️⃣</span><strong>$7.50</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">7 + 2 разных</span><strong>$1.50</strong></div>
+  <div class="paytable-row"><span class="paytable-symbols">все разные, без 7</span><strong>$0.00</strong></div>
+  <div class="paytable-actions"><button class="secondary" id="paytableClose">ЗАКРЫТЬ</button></div>
+ </div>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal"><h2>КВОТА НЕ ВЫПОЛНЕНА</h2><p>Автомат забирает забег. В следующий раз попробуй распорядиться ресурсами иначе.</p><button id="restart">НОВЫЙ ЗАБЕГ</button></div></div>
+
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+const SUPABASE_URL = "https://dmbowwnmqwytaazebarl.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HN5Fb34BZwmXp2C7hwFmXw_UWFPVWBV";
+const SAVE_ENDPOINT = () => SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/save-progress";
+const tg = window.Telegram?.WebApp;
+let isLoadingSave = true;
+let saveTimer = null;
+const LOCAL_SAVE_KEY = "dodep_machine_local_v1";
+
+function getSaveData() {
+  return {
+    state: {
+      cash: s.cash, stage: s.stage, quota: s.quota, luck: s.luck,
+      gear: s.gear, coin: s.coin, spins: s.spins, locked: s.locked
+    },
+    log: Array.from($("log").children).slice(0, 40).map(x => x.textContent)
+  };
+}
+
+function applySaveData(data) {
+  if (!data || !data.state) return false;
+  const v = data.state;
+  const fields = ["cash", "stage", "quota", "luck", "gear", "coin", "spins"];
+  if (!fields.every(k => typeof v[k] === "number" && Number.isFinite(v[k]))) return false;
+  if (typeof v.locked !== "boolean") return false;
+  s = {
+    cash: v.cash, stage: v.stage, quota: v.quota, luck: v.luck,
+    gear: v.gear, coin: v.coin, spins: v.spins, locked: v.locked
+  };
+  if (Array.isArray(data.log)) {
+    $("log").replaceChildren();
+    // log() prepends entries, so restore oldest first to preserve newest-first order.
+    data.log.filter(x => typeof x === "string").slice(0, 40).reverse().forEach(x => log(x));
+  }
+  return true;
+}
+
+async function callSaveFunction(payload) {
+  if (!SUPABASE_URL.startsWith("https://") || SUPABASE_PUBLISHABLE_KEY.startsWith("PASTE_")) {
+    throw new Error("Supabase settings are not filled in");
+  }
+  const response = await fetch(SAVE_ENDPOINT(), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_PUBLISHABLE_KEY
+    },
+    body: JSON.stringify(payload)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Save request failed (" + response.status + ")");
+  return result;
+}
+
+async function loadProgress() {
+  try {
+    const local = localStorage.getItem(LOCAL_SAVE_KEY);
+    if (local) applySaveData(JSON.parse(local));
+  } catch (e) {
+    console.warn("Local save could not be loaded", e);
+  }
+
+  if (tg && tg.initData) {
+    tg.ready();
+    try {
+      const result = await callSaveFunction({ action: "load", initData: tg.initData });
+      if (result.saveData) applySaveData(result.saveData);
+    } catch (e) {
+      console.warn("Cloud save could not be loaded", e);
+    }
+  }
+}
+
+function queueSave() {
+  if (isLoadingSave) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    const data = getSaveData();
+    try {
+      localStorage.setItem(LOCAL_SAVE_KEY, JSON.stringify(data));
+    } catch (e) {
+      console.warn("Local save failed", e);
+    }
+    if (tg && tg.initData) {
+      try {
+        await callSaveFunction({ action: "save", initData: tg.initData, saveData: data });
+      } catch (e) {
+        console.warn("Cloud save failed", e);
+      }
+    }
+  }, 700);
+}
+
+async function initializeGame() {
+  if (tg) {
+    tg.ready();
+    tg.expand();
+  }
+  await loadProgress();
+  isLoadingSave = false;
+  render();
+}
+</script>
+
+<script>
+const symbols=['🍒','🍋','🔔','💎','7','⭐'];
+let s={cash:30,stage:1,quota:45,luck:0,gear:0,coin:0,spins:0,locked:false};
+const $=id=>document.getElementById(id), money=n=>'$'+n.toFixed(2);
+function log(t){let d=document.createElement('div');d.textContent=t;$('log').prepend(d)}
+function setReelSymbol(el,sym){el.textContent=sym==='·'?'·':sym;el.className='reel stopping';const idx=symbols.indexOf(sym);if(idx>=0)el.classList.add('symbol-'+idx);}
+function render(){
+ $('cash').textContent=money(s.cash);$('quotaTop').textContent=money(s.quota);$('quotaText').textContent=money(s.quota);$('stage').textContent=String(s.stage).padStart(2,'0');$('luck').textContent=s.luck;
+ $('progress').textContent=money(Math.min(s.cash,s.quota))+' / '+money(s.quota);$('fill').style.width=Math.min(100,s.cash/s.quota*100)+'%';
+ $('spin').disabled=s.cash<3||s.locked||s.spinning;$('pay').disabled=s.cash<s.quota||s.locked;
+ const workValue=.10+s.coin*.02;
+ $('work').textContent='+ '+money(workValue);
+ $('work').parentElement.querySelector('p').textContent='Нажми, чтобы заработать '+money(workValue)+'. Медленно, зато надёжно.';
+ document.querySelectorAll('[data-up]').forEach(b=>{let k=b.dataset.up,price=({charm:10+s.luck*8,gear:14+s.gear*11,coin:12+s.coin*10})[k];b.innerHTML='КУПИТЬ<br>'+money(price);b.disabled=s.cash<price||s.locked});
+ queueSave();
+}
+function finish(){s.stage++;s.quota=Math.round(s.quota*1.48/5)*5;s.cash-=s.quota/1.48*0; // keep remaining balance after paying quota
+ s.quota=Math.max(45,Math.round(45*Math.pow(1.34,s.stage-1)/5)*5);
+ $('message').textContent='Квота закрыта. Выдано $8+ на следующий этап. Следующая квота тяжелее.';log('Квота выполнена. Начался этап '+s.stage+'.');render()}
+
+function showWin(amount, combo){
+  const overlay=$('winOverlay');
+  const title=$('winTitle');
+  const sub=$('winSub');
+  const isJackpot=combo.every(x=>x==='7');
+  const isTriple=combo.every(x=>x===combo[0]);
+  overlay.classList.remove('jackpot-mode','triple-mode');
+  if(isJackpot){
+    overlay.classList.add('jackpot-mode');
+    title.textContent='MEGA JACKPOT';
+    sub.textContent='THREE SEVENS · THE MACHINE HAS SPOKEN';
+  }else if(isTriple){
+    overlay.classList.add('triple-mode');
+    title.textContent='PERFECT TRIPLE';
+    sub.textContent='THREE MATCHING SYMBOLS';
+  }else if(amount>=6){
+    title.textContent='BIG WIN!';
+    sub.textContent='A GOOD HIT. KEEP YOUR HEAD.';
+  }else{
+    title.textContent='NICE HIT!';
+    sub.textContent='THE MACHINE PAID OUT';
+  }
+  $('winAmount').textContent='+'+money(amount);
+  overlay.classList.remove('show');
+  // Restart the card animation on every payout.
+  const card=overlay.querySelector('.win-card');
+  card.style.animation='none';
+  void card.offsetWidth;
+  card.style.animation='';
+  overlay.querySelectorAll('.spark').forEach(node=>node.remove());
+  overlay.classList.add('show');
+
+  const machine=document.querySelector('.machine');
+  machine.classList.toggle('jackpot',isJackpot);
+  [0,1,2].forEach(i=>{
+    const reel=$('r'+i);
+    reel.classList.remove('win');
+    void reel.offsetWidth;
+    reel.classList.add('win');
+  });
+
+  const sparkCount=isJackpot?42:(isTriple?28:16);
+  for(let i=0;i<sparkCount;i++){
+    const spark=document.createElement('i');
+    spark.className='spark';
+    spark.style.left=(8+Math.random()*84)+'%';
+    spark.style.top=(12+Math.random()*76)+'%';
+    spark.style.setProperty('--dx',(Math.random()*360-180)+'px');
+    spark.style.setProperty('--dy',(Math.random()*420-210)+'px');
+    spark.style.animationDelay=(Math.random()*.35)+'s';
+    overlay.appendChild(spark);
+  }
+}
+function closeWin(){
+  const overlay=$('winOverlay');
+  overlay.classList.remove('show','jackpot-mode','triple-mode');
+  overlay.querySelectorAll('.spark').forEach(node=>node.remove());
+  document.querySelector('.machine').classList.remove('jackpot');
+  [0,1,2].forEach(i=>$('r'+i).classList.remove('win'));
+}
+$('winClose').onclick=closeWin;
+$('winOverlay').addEventListener('click',e=>{if(e.target===$('winOverlay'))closeWin()});
+
+function comboLabel(a){
+ const counts={};
+ a.forEach(x=>counts[x]=(counts[x]||0)+1);
+ if(a.every(x=>x==='7'))return 'ТРИ СЕМЁРКИ';
+ if(a.every(x=>x==='⭐'))return 'ТРИ ЗВЕЗДЫ';
+ const triple=Object.keys(counts).find(k=>counts[k]===3);
+ if(triple)return 'ТРИ ОДИНАКОВЫХ: '+triple;
+ const pairSymbol=Object.keys(counts).find(k=>counts[k]===2);
+ const hasPair=Boolean(pairSymbol);
+ // Бонусная комбинация — только пара НЕ из семёрок плюс одна семёрка.
+ // Две семёрки и любой третий символ остаются обычной парой.
+ if(hasPair&&pairSymbol!=='7'&&a.includes('7'))return 'ПАРА + СЕМЁРКА';
+ if(hasPair)return 'ПАРА ОДИНАКОВЫХ';
+ if(a.includes('7'))return 'СЕМЁРКА + ДВА РАЗНЫХ';
+ return 'ТРИ РАЗНЫХ СИМВОЛА';
+}
+function payout(a){
+ let n=0;
+ if(a.every(x=>x==='7'))n=45;
+ else if(a.every(x=>x==='⭐'))n=30;
+ else if(a[0]===a[1]&&a[1]===a[2])n=18;
+ else if(Object.keys(a.reduce((m,x)=>(m[x]=(m[x]||0)+1,m),{})).some(k=>k!=='7'&&a.filter(x=>x===k).length===2)&&a.includes('7'))n=7.5;
+ else if(a[0]===a[1]||a[1]===a[2]||a[0]===a[2])n=6;
+ else if(a.includes('7'))n=1.5;
+ return n*(1+s.gear*.03);
+}
+$('spin').onclick=()=>{
+ if(s.cash<3||s.locked||s.spinning)return;
+ s.spinning=true;s.cash-=3;s.spins++;
+ const a=[];
+ // В первых этапах автомат немного щедрее. Бонус постепенно исчезает,
+ // а с 4-го этапа в пул добавляются пустые символы — сложность растёт.
+ const earlyBoost=Math.max(0,0.10*(1-(s.stage-1)/5));
+ const blankCount=Math.min(5,Math.floor(Math.max(0,s.stage-3)/3));
+ const pool=[];
+ symbols.forEach(sym=>{
+   // Семёрки и звёзды — редкие символы; обычные символы выпадают заметно чаще.
+   const rare=(sym==='7'||sym==='⭐');
+   const weight=rare?3:14+Math.round(earlyBoost*10);
+   for(let n=0;n<weight;n++)pool.push(sym);
+ });
+ // Улучшение удачи помогает постепенно, но не превращает джекпот в обычное событие.
+ for(let n=0;n<s.luck*2;n++)pool.push('7');
+ for(let n=0;n<blankCount*10;n++)pool.push('·');
+ for(let i=0;i<3;i++)a.push(pool[Math.floor(Math.random()*pool.length)]);
+ const reels=[0,1,2].map(i=>$('r'+i));
+ // Build a long strip of symbols and animate the strip moving vertically.
+ reels.forEach((el,i)=>{
+   el.className='reel spinning';el.innerHTML='';
+   const track=document.createElement('div');track.className='reel-track';
+   const sequence=Array.from({length:18},()=>symbols[Math.floor(Math.random()*symbols.length)]);
+   sequence.push(a[i]);
+   sequence.forEach(sym=>{
+     const cell=document.createElement('div');cell.className='reel-cell'+(symbols.indexOf(sym)>=0?' symbol-'+symbols.indexOf(sym):'');cell.textContent=sym;track.appendChild(cell);
+   });
+   el.appendChild(track);
+   track.style.transform='translateY(0px)';
+   track.dataset.finalIndex=String(sequence.length-1);
+ });
+ $('message').textContent='Барабаны вращаются…';render();
+ [700,1150,1600].forEach((delay,i)=>{
+   const el=reels[i],track=el.querySelector('.reel-track');
+   // Start continuous fast travel, then ease into the final symbol.
+   track.style.transition='none';
+   track.style.transform='translateY(0px)';
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     track.style.transition=`transform ${1.05+i*.22}s cubic-bezier(.08,.72,.12,1)`;
+     const cellHeight=el.clientHeight;
+     track.style.transform=`translateY(-${Number(track.dataset.finalIndex)*cellHeight}px)`;
+   }));
+   setTimeout(()=>{
+     el.classList.remove('spinning');el.classList.add('stopping');
+     setReelSymbol(el,a[i]);
+     if(i===2){
+       const win=payout(a);s.cash+=win;
+       $('message').textContent=win?`Выплата: ${money(win)}.`:'Пустой прокрут.';
+       log(win?'Выплата '+money(win)+'.':'Пустой прокрут. -$3.00.');
+       s.spinning=false;render();
+       if(win>0)showWin(win,a);
+       if(s.cash<=0){s.locked=true;$('overlay').style.display='flex'}
+     }
+   },delay+1050+i*220);
+ });
+};
+
+$('paytableOpen').onclick=()=>{$('paytableOverlay').classList.add('show')};
+$('paytableClose').onclick=()=>{$('paytableOverlay').classList.remove('show')};
+$('paytableOverlay').addEventListener('click',e=>{if(e.target===$('paytableOverlay'))$('paytableOverlay').classList.remove('show')});
+
+$('work').onclick=()=>{if(s.locked)return;let v=.10+s.coin*.02;s.cash+=v;$('message').textContent='Подработка: +'+money(v)+'.';render()};
+$('pay').onclick=()=>{if(s.cash<s.quota||s.locked)return;s.cash-=s.quota;s.cash+=8+Math.min(12,s.stage*2);finish();render()};
+document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{let k=b.dataset.up,price=({charm:10+s.luck*8,gear:14+s.gear*11,coin:12+s.coin*10})[k];if(s.cash<price)return;s.cash-=price;if(k==='charm')s.luck++;if(k==='gear')s.gear++;if(k==='coin')s.coin++;$('message').textContent='Покупка совершена. Маленькое преимущество — большая цена.';log('Куплено улучшение: '+b.parentElement.querySelector('b').textContent+'.');render()});
+$('restart').onclick=()=>{s={cash:30,stage:1,quota:45,luck:0,gear:0,coin:0,spins:0,locked:false};$('overlay').style.display='none';$('message').textContent='Новый забег. Автомат ждёт.';$('log').innerHTML='<div>Новый забег начат.</div>';render()};
+[0,1,2].forEach(i=>setReelSymbol($('r'+i),symbols[i]));
+initializeGame();
+</script>
+</body></html>
